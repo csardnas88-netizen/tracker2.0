@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<title>Paychex Labor Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --blue:#1b3f6e;--blue2:#2563ae;--blue3:#e8f1fc;
+  --green:#1a7a4a;--green2:#e6f7ee;
+  --red:#b91c1c;--red2:#fde8e8;
+  --orange:#c05621;--orange2:#fef0e0;
+  --yellow:#856404;--yellow2:#fffbe6;
+  --purple:#6d28d9;--purple2:#ede9fe;
+  --gray:#374151;--gray2:#f3f4f6;--gray3:#e5e7eb;
+  --white:#fff;--body:#f0f4fa;
+  --radius:12px;--radius-sm:8px;
+  --shadow:0 1px 4px rgba(0,0,0,.10);
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--body);color:var(--gray);font-size:14px;min-height:100vh}
+header{background:linear-gradient(135deg,var(--blue),var(--blue2));color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:50;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+header h1{font-size:17px;font-weight:700;line-height:1.2}
+header p{font-size:11px;opacity:.8;margin-top:2px}
+main{padding:14px;max-width:1000px;margin:0 auto}
+.card{background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:16px;overflow:hidden}
+.card-header{background:var(--blue);color:#fff;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.card-header h2{font-size:14px;font-weight:700}
+.upload-area{border:2px dashed var(--blue2);border-radius:var(--radius);padding:28px 16px;text-align:center;cursor:pointer;background:var(--white);margin-bottom:16px;transition:.2s}
+.upload-area.drag{border-color:#f0a500;background:#fffbf0}
+.upload-area input{display:none}
+.upload-area .ico{font-size:38px;margin-bottom:8px}
+.upload-area h2{font-size:16px;font-weight:700;color:var(--blue);margin-bottom:4px}
+.upload-area p{font-size:12px;color:#6b7a99;margin-bottom:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 18px;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;border:none;min-height:44px;transition:.15s}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--blue2);color:#fff}
+.btn-green{background:var(--green);color:#fff}
+.btn-red{background:var(--red);color:#fff}
+.btn-purple{background:var(--purple);color:#fff}
+.btn-outline{background:transparent;border:2px solid var(--blue2);color:var(--blue2)}
+.btn-sm{padding:7px 13px;font-size:12px;min-height:36px}
+.btn-lg{padding:13px 22px;font-size:15px;min-height:50px}
+.prog-wrap{background:#dde4ef;border-radius:99px;height:7px;margin:8px 0;overflow:hidden}
+.prog-bar{background:var(--blue2);height:100%;border-radius:99px;transition:width .3s}
+.prog-msg{font-size:12px;color:#6b7a99;text-align:center;margin-top:4px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.metric{background:var(--white);border-radius:var(--radius-sm);padding:12px;text-align:center;border-top:4px solid var(--blue2);box-shadow:var(--shadow)}
+.metric.warn{border-top-color:#e67e22}
+.metric.danger{border-top-color:var(--red)}
+.metric.success{border-top-color:var(--green)}
+.metric.accent{border-top-color:#f0a500}
+.metric.purple{border-top-color:var(--purple)}
+.metric .val{font-size:22px;font-weight:800;color:var(--blue);line-height:1}
+.metric .lbl{font-size:10px;color:#6b7a99;margin-top:4px;line-height:1.3}
+.tabs{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;border-bottom:2px solid var(--gray3)}
+.tab{padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;color:#6b7a99;border-bottom:3px solid transparent;margin-bottom:-2px}
+.tab.active{color:var(--blue2);border-bottom-color:var(--blue2)}
+.tab-body{padding:14px;display:none}
+.tab-body.active{display:block}
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:var(--blue3);color:var(--blue);font-weight:700;padding:8px 7px;text-align:left;white-space:nowrap}
+td{padding:7px;border-bottom:1px solid var(--gray3);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#f7faff}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap}
+.b-red{background:var(--red2);color:var(--red)}
+.b-orange{background:var(--orange2);color:var(--orange)}
+.b-yellow{background:var(--yellow2);color:var(--yellow)}
+.b-green{background:var(--green2);color:var(--green)}
+.b-blue{background:var(--blue3);color:var(--blue2)}
+.b-gray{background:var(--gray2);color:var(--gray)}
+.b-purple{background:var(--purple2);color:var(--purple)}
+.h-y td{background:#fffbe6}
+.h-lo td{background:#fef3e2}
+.h-o td{background:#fde8cc}
+.h-r td{background:#fde8e8}
+.h-sr td{background:#f5c6c6;font-weight:700}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.fbtn{padding:7px 14px;border-radius:99px;border:1.5px solid var(--gray3);background:var(--white);font-size:12px;cursor:pointer;font-weight:600;color:#6b7a99;min-height:36px}
+.fbtn.on{background:var(--blue2);color:#fff;border-color:var(--blue2)}
+.pos-title{font-weight:700;color:var(--blue);font-size:13px;padding:8px 0 6px;border-bottom:1px solid var(--gray3);margin-bottom:6px}
+.rev-cell{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+select.note{font-size:11px;border:1.5px solid var(--gray3);border-radius:6px;padding:3px 6px;max-width:170px;background:#fff}
+.empty{text-align:center;padding:28px;color:#6b7a99;font-size:13px}
+.other-pos-banner{background:var(--purple2);border:1.5px solid var(--purple);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:12px;font-size:12px;color:var(--purple);font-weight:600}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--blue);color:#fff;padding:11px 20px;border-radius:99px;font-size:13px;font-weight:600;z-index:999;box-shadow:0 4px 14px rgba(0,0,0,.18);opacity:0;pointer-events:none;transition:opacity .3s}
+.toast.show{opacity:1}
+@media(max-width:500px){.metrics{grid-template-columns:repeat(3,1fr)}.metric .val{font-size:17px}table{font-size:11px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<header>
+  <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+    <rect width="28" height="28" rx="7" fill="rgba(255,255,255,.18)"/>
+    <path d="M7 9h14M7 14h10M7 19h7" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+  <div><h1>Paychex Labor Tracker</h1><p>Housekeeping · Labor Distribution Analysis</p></div>
+</header>
+<main>
+
+<div class="upload-area" id="zone">
+  <input type="file" id="filePick" accept=".pdf"/>
+  <div class="ico">📄</div>
+  <h2>Upload Labor Distribution PDF</h2>
+  <p>Tap to choose a Paychex Labor Distribution PDF</p>
+  <button class="btn btn-primary btn-lg" onclick="document.getElementById('filePick').click()">Choose PDF File</button>
+</div>
+
+<div id="progWrap" style="display:none;margin-bottom:16px">
+  <div class="prog-wrap"><div class="prog-bar" id="pbar" style="width:0%"></div></div>
+  <div class="prog-msg" id="pmsg">Loading…</div>
+</div>
+
+<div id="results" style="display:none">
+  <div class="card">
+    <div class="card-header">
+      <h2>📊 Dashboard</h2>
+      <button class="btn btn-green btn-sm" onclick="doExport()">⬇ Export Excel</button>
+    </div>
+    <div class="card-body"><div class="metrics" id="metrics"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="tabs" id="mainTabs">
+      <div class="tab active" data-t="labor">Labor Totals</div>
+      <div class="tab" data-t="breaks">Break Exceptions</div>
+      <div class="tab" data-t="hours">Hours Exceptions</div>
+      <div class="tab" data-t="jobcode">Job Code</div>
+      <div class="tab" data-t="other">Other Positions</div>
+      <div class="tab" data-t="all">All Employees</div>
+    </div>
+
+    <div class="tab-body active" id="tb-labor">
+      <div class="tbl-wrap"><table id="tLabor">
+        <thead><tr><th>Position</th><th>Work</th><th>Meal</th><th>Regular</th><th>OT1</th><th>Paid</th><th>Unpaid</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+
+    <div class="tab-body" id="tb-breaks">
+      <div class="tbl-wrap"><table id="tBreaks">
+        <thead><tr><th>Emp ID</th><th>Name</th><th>Position</th><th>Paid</th><th>Unpaid</th><th>Issue</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+
+    <div class="tab-body" id="tb-hours">
+      <div class="filters" id="hFilters">
+        <button class="fbtn on" data-hf="all">Show All</button>
+        <button class="fbtn" data-hf="over">Over 8h Only</button>
+        <button class="fbtn" data-hf="under">Under 7h Only</button>
+      </div>
+      <div id="hContent"></div>
+    </div>
+
+    <div class="tab-body" id="tb-jobcode">
+      <div class="filters" id="jFilters">
+        <button class="fbtn on" data-jf="all">Show All</button>
+        <button class="fbtn" data-jf="mismatch">Mismatches Only</button>
+        <button class="fbtn" data-jf="unknown">Unknown Only</button>
+      </div>
+      <div class="tbl-wrap"><table id="tJob">
+        <thead><tr><th>Emp ID</th><th>Name</th><th>Paychex Position</th><th>Primary</th><th>Status</th><th>Review</th><th>Note</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+
+    <!-- OTHER POSITIONS TAB -->
+    <div class="tab-body" id="tb-other">
+      <div class="other-pos-banner" id="otherBanner"></div>
+      <div class="filters" id="oFilters">
+        <button class="fbtn on" data-of="all">Show All</button>
+        <button class="fbtn" data-of="pending">Pending Review</button>
+        <button class="fbtn" data-of="resolved">Resolved</button>
+      </div>
+      <div class="tbl-wrap"><table id="tOther">
+        <thead><tr><th>Emp ID</th><th>Name</th><th>Position in PDF</th><th>Paid Hrs</th><th>Primary HK Position</th><th>Status</th><th>Action</th><th>Note</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+
+    <div class="tab-body" id="tb-all">
+      <div class="tbl-wrap"><table id="tAll">
+        <thead><tr><th>Emp ID</th><th>Name</th><th>Position</th><th>Work</th><th>Meal</th><th>Regular</th><th>OT1</th><th>Paid</th><th>Unpaid</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+/* ── ROSTER ── */
+var ROSTER={
+  'Room Attendant':['Claudia V','Evangelina F','Thelma R','Karla V','Rubia T','Aletis T','Sandra T','Maria N','Hermelinda N','Gabriela C','Santa Elena D','Heidy A','Debora T','Jazmy B','Sandy B','Luisa Y','Julia S','Rosario P','Candy','Olga B'],
+  'House Attendant':['Jorge G','Elmer G','David M','Vanessa B','Mauricia'],
+  'Laundry Attendant':['Isabel D','Olga A','Petronila Q','Victoriano C','Olga Yac','Adamary','Olga Y'],
+  'Turndown Attendant':['Yorlin A','Aura B','Guadalupe C','Paty C','Yesenia P','Jazmin'],
+  'Housekeeping Supervisor':['Rolando','Jose Luis','Rubidia G','Maria T','Susan A','Yanira S'],
+  'Public Area Attendant':['Maria M','Fabiola G','Andrea','Melvin','Luis']
+};
+
+var HK_POS={
+  '2550':'Housekeeping Supervisor',
+  '2560':'Room Attendant',
+  '2565':'House Attendant',
+  '2575':'Public Area Attendant',
+  '2580':'Turndown Attendant',
+  '2655':'Laundry Attendant'
+};
+var HK_CODES=Object.keys(HK_POS);
+
+var OTHER_NOTES=['Approved — working different dept today','Not a HK employee — ignore','Needs manager review','Transferred from HK dept','Error in Paychex — needs correction'];
+var JOB_NOTES=['Worked different position today','Should be corrected in Paychex','Approved for operation','Needs manager review'];
+
+var DATA={depts:[],emps:[],otherEmps:[]};
+var REV={},RNOTE={},OREV={},ORNOTE={};
+var HF='all',JF='all',OF='all';
+
+/* ── UPLOAD ── */
+var zone=document.getElementById('zone');
+var pick=document.getElementById('filePick');
+zone.addEventListener('dragover',function(e){e.preventDefault();zone.classList.add('drag')});
+zone.addEventListener('dragleave',function(){zone.classList.remove('drag')});
+zone.addEventListener('drop',function(e){e.preventDefault();zone.classList.remove('drag');var f=e.dataTransfer.files[0];if(f)go(f)});
+pick.addEventListener('change',function(){if(pick.files[0])go(pick.files[0])});
+zone.addEventListener('click',function(e){if(e.target.tagName!=='BUTTON')pick.click()});
+
+function prog(p,m){
+  document.getElementById('pbar').style.width=p+'%';
+  document.getElementById('pmsg').textContent=m;
+}
+
+/* ── PDF PROCESSOR ── */
+async function go(file){
+  document.getElementById('progWrap').style.display='block';
+  document.getElementById('results').style.display='none';
+  REV={};RNOTE={};OREV={};ORNOTE={};
+  prog(4,'Loading PDF…');
+  try{
+    var ab=await file.arrayBuffer();
+    var pdf=await pdfjsLib.getDocument({data:ab}).promise;
+    var N=pdf.numPages;
+    var allLines=[];
+    for(var p=1;p<=N;p++){
+      prog(4+Math.round((p/N)*66),'Reading page '+p+'/'+N+'…');
+      var pg=await pdf.getPage(p);
+      var tc=await pg.getTextContent();
+      var byY={};
+      for(var i=0;i<tc.items.length;i++){
+        var it=tc.items[i];
+        if(!it.str||!it.str.trim())continue;
+        var y=Math.round(it.transform[5]*2)/2;
+        if(!byY[y])byY[y]=[];
+        byY[y].push({x:it.transform[4],s:it.str.trim()});
+      }
+      var ys=Object.keys(byY).map(Number).sort(function(a,b){return b-a});
+      for(var j=0;j<ys.length;j++){
+        var row=byY[ys[j]].sort(function(a,b){return a.x-b.x});
+        allLines.push(row.map(function(r){return r.s}).join('\t'));
+      }
+    }
+    prog(74,'Parsing data…');
+    DATA=parsePDF(allLines);
+    prog(92,'Rendering…');
+    render();
+    prog(100,'Done — '+DATA.emps.length+' HK employees, '+DATA.otherEmps.length+' other positions');
+    document.getElementById('results').style.display='block';
+    /* Auto-highlight Other Positions tab if there are any */
+    if(DATA.otherEmps.length>0){
+      var otherTab=document.querySelector('[data-t="other"]');
+      otherTab.style.color='var(--purple)';
+      otherTab.textContent='Other Positions ('+DATA.otherEmps.length+')';
+    }
+    setTimeout(function(){document.getElementById('progWrap').style.display='none'},1400);
+  }catch(err){
+    prog(0,'Error: '+err.message);
+    console.error(err);
+  }
+}
+
+/* ── PARSER ── */
+function parsePDF(lines){
+  var depts=[];
+  var emps=[];
+  var otherEmps=[];
+  var clean=lines.map(function(l){return l.replace(/[ \t]+/g,' ').trim()}).filter(Boolean);
+
+  function isHKCode(line){
+    for(var i=0;i<HK_CODES.length;i++){
+      var c=HK_CODES[i];
+      if(line.indexOf(c)!==-1){
+        var words=HK_POS[c].toLowerCase().split(' ');
+        for(var j=0;j<words.length;j++){
+          if(words[j].length>3&&line.toLowerCase().indexOf(words[j])!==-1)return c;
+        }
+      }
+    }
+    return null;
+  }
+
+  /* Detect non-HK department headers — 4-digit code not in HK_CODES */
+  function isOtherDeptCode(line){
+    var m=line.match(/\b(\d{4})-([A-Za-z][\w\s\-]+)/);
+    if(!m)return null;
+    var code=m[1];
+    if(HK_CODES.indexOf(code)!==-1)return null; /* skip HK */
+    return{code:code,label:m[0].trim()};
+  }
+
+  function getNums(line){
+    var flat=line.replace(/\t/g,' ');
+    var m=flat.match(/\b\d{1,3}\.\d{2}\b/g);
+    if(!m||m.length<2)return null;
+    var f=m.map(Number);
+    /* Paychex format: Work Meal Regular OT1 Paid Unpaid (or subsets) */
+    if(f.length>=6)return{work:f[0],meal:f[1],regular:f[2],ot1:f[3],paid:f[4],unpaid:f[5]};
+    if(f.length===5)return{work:f[0],meal:f[1],regular:f[2],ot1:f[3],paid:f[4],unpaid:0};
+    if(f.length===4)return{work:f[0],meal:f[1],regular:f[2],ot1:0,paid:f[3],unpaid:0};
+    if(f.length===3)return{work:f[0],meal:0,regular:f[0],ot1:0,paid:f[1],unpaid:f[2]};
+    if(f.length===2)return{work:f[0],meal:0,regular:f[0],ot1:0,paid:f[0],unpaid:f[1]};
+    return null;
+  }
+
+  function isGrand(l){return/grand\s*total/i.test(l)}
+  function isTotals(l){return/\btotals?\b/i.test(l)&&!isGrand(l)}
+
+  var EID=/\b(\d{6,8})\b/;
+
+  /* Find all dept boundaries (both HK and non-HK) */
+  var bounds=[];
+  for(var li=0;li<clean.length;li++){
+    var hk=isHKCode(clean[li]);
+    if(hk){bounds.push({li:li,code:hk,name:HK_POS[hk],isHK:true});continue}
+    var oth=isOtherDeptCode(clean[li]);
+    if(oth){bounds.push({li:li,code:oth.code,name:oth.label,isHK:false})}
+  }
+
+  for(var di=0;di<bounds.length;di++){
+    var db=bounds[di];
+    var blockStart=db.li+1;
+    var blockEnd=(di+1<bounds.length)?bounds[di+1].li:clean.length;
+    var block=clean.slice(blockStart,blockEnd);
+
+    /* Find dept totals (last Totals line, skip Grand) */
+    var dtot=null;
+    for(var tl=block.length-1;tl>=0;tl--){
+      if(isGrand(block[tl]))continue;
+      if(isTotals(block[tl])){
+        var t=getNums(block[tl]);
+        if(t){dtot=t;break}
+      }
+    }
+
+    if(db.isHK){
+      depts.push({
+        code:db.code,name:db.name,
+        totals:dtot||{work:0,meal:0,regular:0,ot1:0,paid:0,unpaid:0}
+      });
+    }
+
+    /* Parse employees in this block */
+    var ei=0;
+    while(ei<block.length){
+      var line=block[ei];
+      if(isGrand(line)||isTotals(line)){ei++;continue}
+
+      var idm=line.match(EID);
+      if(idm){
+        var eid=idm[1];
+        var flat=line.replace(/\t/g,' ');
+        /* Extract name: remove ID and all decimal numbers */
+        var namePart=flat
+          .replace(EID,'')
+          .replace(/\b\d{1,3}\.\d{2}\b/g,'')
+          .replace(/[^\w\s',.\-]/g,' ')
+          .replace(/\s+/g,' ')
+          .replace(/^[\s,]+|[\s,]+$/g,'')
+          .trim();
+
+        var h=getNums(line);
+        /* Check next line for continuation (name wrap or numbers) */
+        if(ei+1<block.length&&!isGrand(block[ei+1])&&!isTotals(block[ei+1])&&!block[ei+1].match(EID)){
+          var nxt=block[ei+1];
+          if(!h){
+            h=getNums(nxt);
+            if(h){
+              /* next line had the numbers; it may also have name fragment */
+              var nxtName=nxt.replace(/\b\d{1,3}\.\d{2}\b/g,'').replace(/[^\w\s',.\-]/g,' ').trim();
+              if(nxtName.length>1)namePart=(namePart+' '+nxtName).replace(/\s+/g,' ').trim();
+              ei++;
+            }
+          }
+        }
+        /* Also check previous line for name continuation (name before ID) */
+        if(namePart.length<2&&ei>0){
+          var prev=block[ei-1];
+          if(!prev.match(EID)&&!isGrand(prev)&&!isTotals(prev)){
+            var prevName=prev.replace(/\b\d{1,3}\.\d{2}\b/g,'').replace(/[^\w\s',.\-]/g,' ').trim();
+            if(prevName.length>1)namePart=prevName;
+          }
+        }
+
+        if(!h){ei++;continue}
+        if(h.paid>18||h.paid<0){ei++;continue}
+        if(isTotals(flat)){ei++;continue}
+
+        var name=namePart.replace(/\s+/g,' ').trim();
+        if(name.length<2){ei++;continue}
+
+        var rec={
+          id:eid,name:name,pos:db.name,code:db.code,isHK:db.isHK,
+          work:h.work,meal:h.meal,regular:h.regular,
+          ot1:h.ot1,paid:h.paid,unpaid:h.unpaid
+        };
+
+        if(db.isHK){
+          emps.push(rec);
+        } else {
+          otherEmps.push(rec);
+        }
+      }
+      ei++;
+    }
+  }
+
+  /* Deduplicate HK emps by id+code */
+  var seen={},uniq=[];
+  for(var ui=0;ui<emps.length;ui++){
+    var k=emps[ui].id+'_'+emps[ui].code;
+    if(!seen[k]){seen[k]=1;uniq.push(emps[ui])}
+  }
+  /* Deduplicate other emps */
+  var oseen={},ouniq=[];
+  for(var oi=0;oi<otherEmps.length;oi++){
+    var ok=otherEmps[oi].id+'_'+otherEmps[oi].code;
+    if(!oseen[ok]){oseen[ok]=1;ouniq.push(otherEmps[oi])}
+  }
+
+  return{depts:depts,emps:uniq,otherEmps:ouniq};
+}
+
+/* ── ROSTER MATCH ── */
+function nn(s){return s.toLowerCase().replace(/[^a-z\s]/g,'').replace(/\s+/g,' ').trim()}
+function primaryPos(name){
+  var n=nn(name);
+  for(var pos in ROSTER){
+    var list=ROSTER[pos];
+    for(var i=0;i<list.length;i++){
+      var r=nn(list[i]);
+      if(n===r)return pos;
+      if(r.length>3&&(n.indexOf(r)===0||r.indexOf(n)===0))return pos;
+      if(r.length>4&&n.indexOf(r)!==-1)return pos;
+      if(n.length>4&&r.indexOf(n)!==-1)return pos;
+    }
+  }
+  return null;
+}
+
+/* ── RENDER ── */
+function render(){
+  renderMetrics();
+  renderLabor();
+  renderBreaks();
+  renderHours();
+  renderJob();
+  renderOther();
+  renderAll();
+  setupTabs();
+  setupFilters();
+}
+
+function renderMetrics(){
+  var e=DATA.emps;
+  var paid=e.reduce(function(s,x){return s+x.paid},0);
+  var ot=e.reduce(function(s,x){return s+x.ot1},0);
+  var sb=e.filter(function(x){return x.unpaid>0&&x.unpaid<0.45}).length;
+  var nb=e.filter(function(x){return x.unpaid===0}).length;
+  var u7=e.filter(function(x){return x.paid<7&&x.pos!=='Turndown Attendant'}).length;
+  var o8=e.filter(function(x){return x.paid>8}).length;
+  var wj=0,unk=0,rev=0,cx=0;
+  for(var i=0;i<e.length;i++){
+    var p=primaryPos(e[i].name);
+    if(!p)unk++;
+    else if(p!==e[i].pos){wj++;cx+=e[i].paid}
+    if(REV[e[i].id+'_'+e[i].name])rev++;
+  }
+  var otherPending=DATA.otherEmps.filter(function(x){return !OREV[x.id+'_'+x.name]}).length;
+
+  var cards=[
+    {v:paid.toFixed(2),l:'Total Paid Hours',c:''},
+    {v:ot.toFixed(2),l:'Total OT Hours',c:'warn'},
+    {v:sb,l:'Short Breaks',c:'warn'},
+    {v:nb,l:'No Break Taken',c:'danger'},
+    {v:u7,l:'Paid Hrs < 7',c:'warn'},
+    {v:o8,l:'Paid Hrs > 8',c:'accent'},
+    {v:wj,l:'Wrong Job Code',c:'danger'},
+    {v:cx.toFixed(1),l:'Cross-Util Hrs',c:'accent'},
+    {v:unk,l:'Unknown Primary',c:'warn'},
+    {v:rev,l:'Reviewed Codes',c:'success'},
+    {v:DATA.otherEmps.length,l:'Other Positions',c:'purple'},
+    {v:otherPending,l:'Pending Review',c:'danger'}
+  ];
+  document.getElementById('metrics').innerHTML=cards.map(function(c){
+    return'<div class="metric '+c.c+'"><div class="val">'+c.v+'</div><div class="lbl">'+c.l+'</div></div>';
+  }).join('');
+}
+
+function renderLabor(){
+  var tb=document.querySelector('#tLabor tbody');
+  if(!DATA.depts.length){tb.innerHTML='<tr><td colspan="7" class="empty">No HK department data found</td></tr>';return}
+  tb.innerHTML=DATA.depts.map(function(d){
+    var t=d.totals;
+    return'<tr><td><b>'+d.name+'</b></td><td>'+t.work.toFixed(2)+'</td><td>'+t.meal.toFixed(2)+'</td><td>'+t.regular.toFixed(2)+'</td><td>'+t.ot1.toFixed(2)+'</td><td><b>'+t.paid.toFixed(2)+'</b></td><td>'+t.unpaid.toFixed(2)+'</td></tr>';
+  }).join('');
+}
+
+function renderBreaks(){
+  var tb=document.querySelector('#tBreaks tbody');
+  var ex=DATA.emps.filter(function(e){return e.unpaid===0||(e.unpaid>0&&e.unpaid<0.45)});
+  tb.innerHTML=ex.length?ex.map(function(e){
+    var badge=e.unpaid===0?'<span class="badge b-red">No Break Taken</span>':'<span class="badge b-orange">Short Break</span>';
+    return'<tr><td>'+e.id+'</td><td>'+e.name+'</td><td>'+e.pos+'</td><td>'+e.paid.toFixed(2)+'</td><td>'+e.unpaid.toFixed(2)+'</td><td>'+badge+'</td></tr>';
+  }).join(''):'<tr><td colspan="6" class="empty">✓ No break exceptions</td></tr>';
+}
+
+function hcls(p){
+  if(p>=6.5)return'h-y';
+  if(p>=6.0)return'h-lo';
+  if(p>=5.0)return'h-o';
+  if(p>=3.0)return'h-r';
+  return'h-sr';
+}
+
+function renderHours(f){
+  f=f||HF;HF=f;
+  var e=DATA.emps;
+  if(f==='over')e=e.filter(function(x){return x.paid>8});
+  else if(f==='under')e=e.filter(function(x){return x.paid<7&&x.pos!=='Turndown Attendant'});
+  else e=e.filter(function(x){return x.paid>8||(x.paid<7&&x.pos!=='Turndown Attendant')});
+  var byPos={};
+  for(var i=0;i<e.length;i++){var x=e[i];if(!byPos[x.pos])byPos[x.pos]=[];byPos[x.pos].push(x)}
+  var html='';
+  for(var pos in byPos){
+    var list=byPos[pos];
+    html+='<div class="pos-title">'+pos+' ('+list.length+')</div>';
+    html+='<div class="tbl-wrap"><table><thead><tr><th>Emp ID</th><th>Name</th><th>Paid Hrs</th><th>Issue</th></tr></thead><tbody>';
+    for(var j=0;j<list.length;j++){
+      var x=list[j],over=x.paid>8;
+      var cls=over?'':hcls(x.paid);
+      var badge=over?'<span class="badge b-blue">Over 8h</span>':'<span class="badge b-orange">Under 7h</span>';
+      html+='<tr class="'+cls+'"><td>'+x.id+'</td><td>'+x.name+'</td><td>'+x.paid.toFixed(2)+'</td><td>'+badge+'</td></tr>';
+    }
+    html+='</tbody></table></div><br>';
+  }
+  document.getElementById('hContent').innerHTML=html||'<div class="empty">✓ No hours exceptions</div>';
+}
+
+function renderJob(f){
+  f=f||JF;JF=f;
+  var tb=document.querySelector('#tJob tbody');
+  var rows=DATA.emps.map(function(e){
+    var pp=primaryPos(e.name);
+    var status=!pp?'unknown':pp===e.pos?'match':'mismatch';
+    return{e:e,pp:pp,status:status};
+  });
+  var filtered=rows;
+  if(f==='mismatch')filtered=rows.filter(function(r){return r.status==='mismatch'});
+  else if(f==='unknown')filtered=rows.filter(function(r){return r.status==='unknown'});
+  if(!filtered.length){tb.innerHTML='<tr><td colspan="7" class="empty">No records match filter</td></tr>';return}
+  tb.innerHTML=filtered.map(function(r){
+    var e=r.e,pp=r.pp,status=r.status;
+    var key=e.id+'_'+e.name;
+    var rev=REV[key]||'';
+    var nk='n_'+key;
+    var curN=RNOTE[nk]||'';
+    var badge=status==='match'?'<span class="badge b-green">Match</span>':
+      status==='unknown'?'<span class="badge b-gray">Unknown</span>':
+      '<span class="badge b-red">Needs Review</span>';
+    var ek=key.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+    var enkn=nk.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+    var revH='&mdash;';
+    if(status==='mismatch'){
+      revH='<div class="rev-cell">'
+        +'<button class="btn btn-green btn-sm" onclick="setRev(\''+ek+'\',\'correct\')">✓ Correct</button>'
+        +'<button class="btn btn-red btn-sm" onclick="setRev(\''+ek+'\',\'incorrect\')">✗ Incorrect</button>'
+        +'<button class="btn btn-outline btn-sm" onclick="setRev(\''+ek+'\',\'approved\')">Approved</button>'
+        +'</div>';
+      if(rev)revH+='<span class="badge '+(rev==='correct'?'b-green':rev==='incorrect'?'b-red':'b-blue')+'">'+rev+'</span>';
+    }
+    var noteH='&mdash;';
+    if(status==='mismatch'){
+      noteH='<select class="note" onchange="setNote(\''+enkn+'\',this.value)"><option value="">Select note</option>';
+      for(var i=0;i<JOB_NOTES.length;i++)noteH+='<option value="'+JOB_NOTES[i]+'"'+(curN===JOB_NOTES[i]?' selected':'')+'>'+JOB_NOTES[i]+'</option>';
+      noteH+='</select>';
+    }
+    return'<tr><td>'+e.id+'</td><td>'+e.name+'</td><td>'+e.pos+'</td><td>'+(pp||'<i style="color:#6b7a99">Not in roster</i>')+'</td><td>'+badge+'</td><td>'+revH+'</td><td>'+noteH+'</td></tr>';
+  }).join('');
+}
+
+/* ── OTHER POSITIONS TAB ── */
+function renderOther(f){
+  f=f||OF;OF=f;
+  var tb=document.querySelector('#tOther tbody');
+  var banner=document.getElementById('otherBanner');
+
+  if(!DATA.otherEmps.length){
+    banner.style.display='none';
+    tb.innerHTML='<tr><td colspan="8" class="empty">✓ No employees in non-HK positions today</td></tr>';
+    return;
+  }
+
+  var pending=DATA.otherEmps.filter(function(x){return !OREV[x.id+'_'+x.name]}).length;
+  banner.style.display='block';
+  banner.innerHTML='⚠ '+DATA.otherEmps.length+' employee(s) found in non-Housekeeping positions. '+pending+' pending review.';
+
+  var filtered=DATA.otherEmps;
+  if(f==='pending')filtered=DATA.otherEmps.filter(function(x){return !OREV[x.id+'_'+x.name]});
+  else if(f==='resolved')filtered=DATA.otherEmps.filter(function(x){return !!OREV[x.id+'_'+x.name]});
+
+  if(!filtered.length){tb.innerHTML='<tr><td colspan="8" class="empty">No records match filter</td></tr>';return}
+
+  tb.innerHTML=filtered.map(function(e){
+    var key=e.id+'_'+e.name;
+    var rev=OREV[key]||'';
+    var nk='on_'+key;
+    var curN=ORNOTE[nk]||'';
+    var pp=primaryPos(e.name);
+
+    var statusBadge=rev===''
+      ?'<span class="badge b-purple">Pending Review</span>'
+      :rev==='approved'?'<span class="badge b-green">Approved</span>'
+      :rev==='ignore'?'<span class="badge b-gray">Not HK Emp</span>'
+      :'<span class="badge b-orange">'+rev+'</span>';
+
+    var ek=key.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+    var enkn=nk.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+
+    var actionH='<div class="rev-cell">'
+      +'<button class="btn btn-green btn-sm" onclick="setORev(\''+ek+'\',\'approved\')">✓ Approve</button>'
+      +'<button class="btn btn-red btn-sm" onclick="setORev(\''+ek+'\',\'ignore\')">Not HK</button>'
+      +'</div>';
+    if(rev)actionH+='';
+
+    var noteH='<select class="note" onchange="setONote(\''+enkn+'\',this.value)"><option value="">Select note</option>';
+    for(var i=0;i<OTHER_NOTES.length;i++)noteH+='<option value="'+OTHER_NOTES[i]+'"'+(curN===OTHER_NOTES[i]?' selected':'')+'>'+OTHER_NOTES[i]+'</option>';
+    noteH+='</select>';
+
+    return'<tr>'
+      +'<td>'+e.id+'</td>'
+      +'<td><b>'+e.name+'</b></td>'
+      +'<td><span class="badge b-purple">'+e.pos+'</span></td>'
+      +'<td>'+e.paid.toFixed(2)+'</td>'
+      +'<td>'+(pp?'<span class="badge b-blue">'+pp+'</span>':'<i style="color:#6b7a99">Not in HK roster</i>')+'</td>'
+      +'<td>'+statusBadge+'</td>'
+      +'<td>'+actionH+'</td>'
+      +'<td>'+noteH+'</td>'
+      +'</tr>';
+  }).join('');
+}
+
+function renderAll(){
+  var tb=document.querySelector('#tAll tbody');
+  var all=DATA.emps.concat(DATA.otherEmps);
+  tb.innerHTML=all.length?all.map(function(e){
+    var hkBadge=e.isHK?'':'<span class="badge b-purple" style="margin-left:4px">Other</span>';
+    return'<tr><td>'+e.id+'</td><td>'+e.name+hkBadge+'</td><td>'+e.pos+'</td><td>'+e.work.toFixed(2)+'</td><td>'+e.meal.toFixed(2)+'</td><td>'+e.regular.toFixed(2)+'</td><td>'+e.ot1.toFixed(2)+'</td><td><b>'+e.paid.toFixed(2)+'</b></td><td>'+e.unpaid.toFixed(2)+'</td></tr>';
+  }).join(''):'<tr><td colspan="9" class="empty">No data</td></tr>';
+}
+
+function setRev(k,v){REV[k]=v;renderJob();renderMetrics()}
+function setNote(k,v){RNOTE[k]=v}
+function setORev(k,v){OREV[k]=v;renderOther();renderMetrics()}
+function setONote(k,v){ORNOTE[k]=v}
+
+function setupTabs(){
+  document.querySelectorAll('.tab').forEach(function(t){
+    t.onclick=function(){
+      document.querySelectorAll('.tab').forEach(function(x){x.classList.remove('active')});
+      document.querySelectorAll('.tab-body').forEach(function(x){x.classList.remove('active')});
+      t.classList.add('active');
+      document.getElementById('tb-'+t.dataset.t).classList.add('active');
+    };
+  });
+}
+
+function setupFilters(){
+  document.querySelectorAll('#hFilters .fbtn').forEach(function(b){
+    b.onclick=function(){
+      document.querySelectorAll('#hFilters .fbtn').forEach(function(x){x.classList.remove('on')});
+      b.classList.add('on');renderHours(b.dataset.hf);
+    };
+  });
+  document.querySelectorAll('#jFilters .fbtn').forEach(function(b){
+    b.onclick=function(){
+      document.querySelectorAll('#jFilters .fbtn').forEach(function(x){x.classList.remove('on')});
+      b.classList.add('on');renderJob(b.dataset.jf);
+    };
+  });
+  document.querySelectorAll('#oFilters .fbtn').forEach(function(b){
+    b.onclick=function(){
+      document.querySelectorAll('#oFilters .fbtn').forEach(function(x){x.classList.remove('on')});
+      b.classList.add('on');renderOther(b.dataset.of);
+    };
+  });
+}
+
+/* ── EXCEL EXPORT ── */
+function doExport(){
+  var wb=XLSX.utils.book_new();
+
+  /* Labor Totals */
+  var lt=[['Position','Work Hrs','Meal','Regular','OT1','Paid','Unpaid']];
+  for(var i=0;i<DATA.depts.length;i++){var d=DATA.depts[i],t=d.totals;lt.push([d.name,t.work,t.meal,t.regular,t.ot1,t.paid,t.unpaid])}
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(lt),'Labor Totals');
+
+  /* Break Exceptions */
+  var be=[['Emp ID','Name','Position','Paid Hrs','Unpaid Hrs','Issue']];
+  var bex=DATA.emps.filter(function(e){return e.unpaid===0||(e.unpaid>0&&e.unpaid<0.45)});
+  for(var i=0;i<bex.length;i++){var e=bex[i];be.push([e.id,e.name,e.pos,e.paid,e.unpaid,e.unpaid===0?'No Break Taken':'Short Break'])}
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(be),'Break Exceptions');
+
+  /* Hours Exceptions */
+  var he=[['Emp ID','Name','Position','Paid Hrs','Issue']];
+  for(var i=0;i<DATA.emps.length;i++){var e=DATA.emps[i];var ov=e.paid>8,un=e.paid<7&&e.pos!=='Turndown Attendant';if(ov||un)he.push([e.id,e.name,e.pos,e.paid,ov?'Over 8h':'Under 7h'])}
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(he),'Hours Exceptions');
+
+  /* Job Code Verification */
+  var jc=[['Emp ID','Name','Paychex Position','Primary Position','Status','Review','Note']];
+  for(var i=0;i<DATA.emps.length;i++){
+    var e=DATA.emps[i];
+    var pp=primaryPos(e.name)||'Not in roster';
+    var st=pp==='Not in roster'?'Unknown':pp===e.pos?'Match':'Needs Review';
+    var k=e.id+'_'+e.name;
+    jc.push([e.id,e.name,e.pos,pp,st,REV[k]||'',RNOTE['n_'+k]||'']);
+  }
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(jc),'Job Code Verification');
+
+  /* Other Positions */
+  var op=[['Emp ID','Name','Position in PDF','Paid Hrs','Primary HK Position','Review Status','Note']];
+  for(var i=0;i<DATA.otherEmps.length;i++){
+    var e=DATA.otherEmps[i];
+    var pp=primaryPos(e.name)||'Not in HK roster';
+    var k=e.id+'_'+e.name;
+    op.push([e.id,e.name,e.pos,e.paid,pp,OREV[k]||'Pending',ORNOTE['on_'+k]||'']);
+  }
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(op),'Other Positions');
+
+  /* All Employees */
+  var ae=[['Emp ID','Name','Position','HK Position?','Work','Meal','Regular','OT1','Paid','Unpaid']];
+  var all=DATA.emps.concat(DATA.otherEmps);
+  for(var i=0;i<all.length;i++){var e=all[i];ae.push([e.id,e.name,e.pos,e.isHK?'Yes':'No',e.work,e.meal,e.regular,e.ot1,e.paid,e.unpaid])}
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(ae),'All Employees');
+
+  XLSX.writeFile(wb,'PaychexLaborTracker_'+new Date().toISOString().slice(0,10)+'.xlsx');
+  toast('Excel exported!');
+}
+
+function toast(m){
+  var t=document.getElementById('toast');
+  t.textContent=m;t.classList.add('show');
+  setTimeout(function(){t.classList.remove('show')},2400);
+}
+</script>
+</body>
+</html>
